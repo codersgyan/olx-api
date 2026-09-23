@@ -40,8 +40,6 @@ jobs:
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
-        # Deploy exactly the commit that passed the tests, not whatever main
-        # points at by the time we get here.
         run: |
           ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" \
             "cd /opt/olx-api && git fetch --quiet origin main && git reset --hard $GITHUB_SHA && ./deploy.sh"
