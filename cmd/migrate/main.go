@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"os"
 
@@ -27,7 +28,7 @@ func main() {
 
 	switch os.Args[1] {
 	case "up":
-		if err := m.Up(); err != nil {
+		if err := m.Up(); err != nil && !errors.Is(err, migrate.ErrNoChange) {
 			log.Fatal(err)
 		}
 	case "down":
