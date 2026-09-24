@@ -15,6 +15,7 @@ type Config struct {
 	StorageAccessKey    string
 	StorageAccessSecret string
 	StorageBucket       string
+	FrontendOrigin      string
 }
 
 func MustLoad() Config {
@@ -60,6 +61,11 @@ func MustLoad() Config {
 		panic("BUCKET is required")
 	}
 
+	frontendOrigin := os.Getenv("FRONTEND_ORIGIN")
+	if frontendOrigin == "" {
+		frontendOrigin = "http://localhost:3000"
+	}
+
 	return Config{
 		Port:                port,
 		Env:                 env,
@@ -69,5 +75,6 @@ func MustLoad() Config {
 		StorageAccessKey:    storageAccessKey,
 		StorageAccessSecret: storageAccessSecret,
 		StorageBucket:       bucket,
+		FrontendOrigin:      frontendOrigin,
 	}
 }
