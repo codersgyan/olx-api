@@ -21,6 +21,7 @@ import (
 const (
 	defaultListingLimit = 20
 	maxListingLimit     = 100
+	maxMyListings       = 200
 )
 
 type listing struct {
@@ -128,6 +129,87 @@ func (lh ListingHandler) List(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 
 	_ = json.NewEncoder(w).Encode(out)
+}
+
+func (lh ListingHandler) Get(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id := r.PathValue("id")
+
+	listingID, err := uuid.Parse(id)
+	if err != nil {
+		httpx.Error(w, http.StatusBadRequest, "invalid listing id", httpx.CodeInvalidID)
+		return
+	}
+
+	rows, err := lh.db.QueryContext(ctx, `
+	SELECT l.id, l.title, l.description, l.price, l.city, l.status, l.created_at, l.user_id, i.id, i.object_key, i.position
+	FROM listings l
+	LEFT JOIN images i ON i.listing_id = l.id
+	WHERE l.id = $1
+	ORDER BY i.position`, listingID)
+	if err != nil {
+		lh.logger.Error("get listing query error", "listing_id", listingID, "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+		return
+	}
+	defer rows.Close()
+
+	listings, err := lh.collapse(rows)
+	if err != nil {
+		lh.logger.Error("collapse listing failed", "listing_id", listingID, "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+		return
+	}
+
+	if len(listings) == 0 {
+		httpx.Error(w, http.StatusNotFound, "listing not found", httpx.CodeNotFound)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	_ = json.NewEncoder(w).Encode(listings[0])
+}
+
+func (lh ListingHandler) MyListings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	requestId := middleware.RequestIDFromContext(ctx)
+	log := lh.logger.With("request_id", requestId)
+
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		log.Error("no userid found in context")
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+		return
+	}
+
+	rows, err := lh.db.QueryContext(ctx, `
+	SELECT l.id, l.title, l.description, l.price, l.city, l.status, l.created_at, l.user_id, i.id, i.object_key, i.position
+	FROM listings l
+	LEFT JOIN images i ON i.listing_id = l.id
+	WHERE l.id IN (
+		SELECT id FROM listings WHERE user_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2
+	)
+	ORDER BY l.created_at DESC, l.id DESC, i.position`, userID, maxMyListings)
+	if err != nil {
+		log.Error("my listings query error", "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+		return
+	}
+	defer rows.Close()
+
+	listings, err := lh.collapse(rows)
+	if err != nil {
+		log.Error("collapse my listings failed", "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	_ = json.NewEncoder(w).Encode(ListListingsResponse{Data: listings})
 }
 
 func (lh ListingHandler) queryListings(ctx context.Context, filters listingFilters, after string, limit int) (*sql.Rows, error) {
