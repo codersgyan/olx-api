@@ -47,6 +47,13 @@ func (req SigninRequest) Validate() error {
 }
 
 type SigninResponse struct {
-	Token     string
-	ExpiresIn int
+	Token     string `json:"token"`
+	ExpiresIn int    `json:"expiresIn"`
+}
+
+type MeResponse struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Email     string    `json:"email"`
+	CreatedAt time.Time `json:"created_at"`
 }

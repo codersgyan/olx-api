@@ -167,3 +167,35 @@ func (ah AuthHandler) Signin(w http.ResponseWriter, r *http.Request) {
 
 	_ = json.NewEncoder(w).Encode(out)
 }
+
+func (ah AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	requestId := middleware.RequestIDFromContext(ctx)
+	log := ah.logger.With("request_id", requestId)
+
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		log.Error("no userid found in context")
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+		return
+	}
+
+	var out MeResponse
+	row := ah.db.QueryRowContext(ctx,
+		`SELECT id, name, email, created_at FROM users WHERE id = $1`, userID)
+	if err := row.Scan(&out.ID, &out.Name, &out.Email, &out.CreatedAt); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			httpx.Error(w, http.StatusUnauthorized, "user not found", httpx.CodeUnauthenticated)
+			return
+		}
+
+		log.Error("find user by id failed", "err", err)
+		httpx.Error(w, http.StatusInternalServerError, "something went wrong", httpx.CodeInternalError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusOK)
+
+	_ = json.NewEncoder(w).Encode(out)
+}
