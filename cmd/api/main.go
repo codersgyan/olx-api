@@ -75,18 +75,22 @@ func main() {
 	requireAuth := middleware.RequireAuth(logger, cfg.JwtKey)
 
 	writeLimiter := middleware.RateLimit(logger, rate.Every(5*time.Second), 10)
+	cors := middleware.CORS(cfg.FrontendOrigin)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", handlers.Health)
 	mux.HandleFunc("GET /listings", lh.List)
+	mux.HandleFunc("GET /listings/{id}", lh.Get)
 	mux.Handle("DELETE /listings/{id}", requireAuth(http.HandlerFunc(lh.Delete)))
 	mux.Handle("POST /listings", requireAuth(writeLimiter(http.HandlerFunc(lh.Create))))
 	mux.Handle("PUT /listings/{id}", requireAuth(writeLimiter(http.HandlerFunc(lh.Update))))
 	mux.Handle("POST /signup", signupLimiter(http.HandlerFunc(ah.Signup)))
 	mux.Handle("POST /signin", signinLimiter(http.HandlerFunc(ah.Signin)))
+	mux.Handle("GET /me", requireAuth(http.HandlerFunc(ah.Me)))
+	mux.Handle("GET /me/listings", requireAuth(http.HandlerFunc(lh.MyListings)))
 	mux.Handle("POST /uploads/presign", requireAuth(http.HandlerFunc(uh.Presign)))
 
-	handler := globalLimiter(middleware.RequestId(mux))
+	handler := globalLimiter(middleware.RequestId(cors(mux)))
 
 	srv := http.Server{
 		Addr:         ":" + cfg.Port,
