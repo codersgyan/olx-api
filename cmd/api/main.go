@@ -56,7 +56,7 @@ func main() {
 		log.Fatalf("main.storage.r2: %v", err)
 	}
 
-	fmt.Println(("storage initialised..."))
+	fmt.Println(("storage initialised successfully..."))
 
 	// start worker
 	wrk := worker.New(db, store, logger)
