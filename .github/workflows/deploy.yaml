@@ -42,4 +42,4 @@ jobs:
           SSH_USER: ${{ secrets.SSH_USER }}
         run: |
           ssh -i ~/.ssh/deploy_key "$SSH_USER@$SSH_HOST" \
-            "cd /opt/olx-api && git fetch --quiet origin main && git reset --hard $GITHUB_SHA && ./deploy.sh api"
+            "cd /opt/olx-api && git fetch --quiet origin main && git reset --hard $GITHUB_SHA && cd /opt/olx-deploy && ./deploy.sh api"
